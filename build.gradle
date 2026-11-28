@@ -1,0 +1,136 @@
+plugins {
+	id 'application'
+}
+
+repositories {
+	maven {
+		url = 'https://repo.runelite.net'
+		content {
+			includeGroupByRegex("net\\.runelite.*")
+		}
+	}
+	mavenCentral()
+}
+
+sourceSets {
+	// The reload helper which runs inside the developer client, not in the IDE
+	agent
+}
+
+dependencies {
+	implementation 'com.fifesoft:rsyntaxtextarea:3.1.2'
+	implementation 'net.runelite:flatlaf:3.2.5-rl4'
+	implementation 'com.google.code.gson:gson:2.8.5'
+	// For the system's folder window on Windows
+	implementation 'net.java.dev.jna:jna:5.9.0'
+
+	// Provided by the client at run time
+	agentCompileOnly 'net.runelite:client:1.13.8'
+
+	testImplementation 'junit:junit:4.12'
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
+	options.release.set(11)
+}
+
+def agentJar = tasks.register('agentJar', Jar) {
+	from sourceSets.agent.output
+	archiveFileName = 'reload-agent.jar'
+	manifest {
+		attributes('Premain-Class': 'rlpluginforge.agent.ReloadAgent')
+	}
+}
+
+processResources {
+	from(agentJar) {
+		into 'rlpluginforge'
+	}
+}
+
+version = '0.1.0'
+
+application {
+	mainClass = 'rlpluginforge.Main'
+}
+
+// ---- Packaging for releases (Windows). The Java running Gradle is the one bundled with the app. ----
+
+// Everything which goes into the app folder: the jars and the licences
+def packageInput = tasks.register('packageInput', Sync) {
+	into layout.buildDirectory.dir('package/input')
+	from jar
+	from configurations.runtimeClasspath
+	from('LICENSE') {
+		rename { 'LICENSE.txt' }
+	}
+	from 'NOTICE.md'
+	from('packaging/licenses') {
+		into 'licenses'
+	}
+}
+
+def jpackage = { String type, File destination, List<String> extra ->
+	def javaHome = System.getProperty('java.home')
+	def command = [
+		"${javaHome}/bin/jpackage".toString(),
+		'--type', type,
+		'--name', 'RLPluginForge',
+		'--app-version', project.version.toString(),
+		'--vendor', 'RLPluginForge contributors',
+		'--description', 'IDE for RuneLite plugins',
+		'--input', packageInput.get().destinationDir.path,
+		'--main-jar', "rlpluginforge-${project.version}.jar".toString(),
+		'--main-class', 'rlpluginforge.Main',
+		'--icon', file('packaging/icon.ico').path,
+		'--dest', destination.path,
+		// The whole JDK, keeping java.exe: the Java language server is run with it
+		'--add-modules', 'ALL-MODULE-PATH',
+		'--jlink-options', '--strip-debug --no-man-pages --no-header-files'
+	] + extra
+	def process = new ProcessBuilder(command).redirectErrorStream(true).start()
+	process.inputStream.eachLine { println it }
+	if (process.waitFor() != 0) {
+		throw new GradleException('jpackage failed, see above')
+	}
+}
+
+def appImage = tasks.register('appImage') {
+	description = 'The app as a folder with its own Java, in build/package/image'
+	dependsOn packageInput
+	doLast {
+		def destination = layout.buildDirectory.dir('package/image').get().asFile
+		delete destination
+		jpackage('app-image', destination, [])
+	}
+}
+
+tasks.register('portableZip', Zip) {
+	group = 'distribution'
+	description = 'A zip of the app which runs without installing'
+	dependsOn appImage
+	from layout.buildDirectory.dir('package/image')
+	destinationDirectory = layout.buildDirectory.dir('release')
+	archiveFileName = "RLPluginForge-${project.version}-windows-portable.zip"
+}
+
+tasks.register('installer') {
+	group = 'distribution'
+	description = 'A Windows installer. Needs WiX Toolset 3 on the PATH.'
+	dependsOn packageInput
+	doLast {
+		def destination = layout.buildDirectory.dir('release').get().asFile
+		delete new File(destination, "RLPluginForge-${project.version}.exe")
+		jpackage('exe', destination, [
+			'--win-per-user-install',
+			'--win-dir-chooser',
+			'--win-menu',
+			'--win-menu-group', 'RLPluginForge',
+			'--win-shortcut',
+			// Must never change, so that new versions replace old ones
+			'--win-upgrade-uuid', '7b4f0c52-3a1e-4d7c-9a55-1f6f0d2c8e41',
+			'--license-file', new File(packageInput.get().destinationDir, 'LICENSE.txt').path
+		])
+	}
+}

@@ -1,0 +1,52 @@
+# Pushing a tag such as v0.1.0 builds the installer and portable zip and attaches them to a draft release.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Temurin may be redistributed, and its Java is what gets bundled
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Check the tag matches the version
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path build.gradle -Pattern "^version = '(.+)'").Matches[0].Groups[1].Value
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match version $version" }
+
+      # jpackage for JDK 21 needs WiX 3
+      - name: Make WiX 3 available
+        shell: pwsh
+        run: |
+          if (-not (Get-Command candle.exe -ErrorAction SilentlyContinue)) {
+            if (-not $env:WIX) { choco install wixtoolset --yes --no-progress }
+            $wix = [Environment]::GetEnvironmentVariable('WIX', 'Machine')
+            if (-not $wix) { $wix = $env:WIX }
+            Join-Path $wix 'bin' | Out-File -FilePath $env:GITHUB_PATH -Append
+          }
+
+      - name: Build, test and package
+        shell: pwsh
+        run: .\gradlew.bat --no-daemon build installer portableZip
+
+      - name: Create a draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = Get-ChildItem build\release -File
+          $sums = $files | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" }
+          $sums | Out-File build\release\SHA256SUMS.txt -Encoding ascii
+          gh release create $env:GITHUB_REF_NAME (Get-ChildItem build\release -File).FullName --draft --title "RLPluginForge $env:GITHUB_REF_NAME" --generate-notes --verify-tag
