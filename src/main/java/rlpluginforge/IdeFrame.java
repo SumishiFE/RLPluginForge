@@ -111,6 +111,7 @@ final class IdeFrame extends JFrame
 		git = new GitPanel(() -> project, editors::saveAll, editors::showText, this::onBranch,
 			this::cloneRepository, this::chooseProject);
 		problems = new ProblemsPanel(language, () -> project, editors::openMatch);
+		tree.setActions(new FileActions(this, () -> project, editors, language, this::filesChanged));
 		setJMenuBar(header());
 
 		left.add(titled("Project", tree, () -> showLeft(null)), "project");
@@ -587,6 +588,15 @@ final class IdeFrame extends JFrame
 			}
 		}
 		return found;
+	}
+
+	/** After a change made in the project tree */
+	private void filesChanged(File select)
+	{
+		pollDisk();
+		tree.setRoot(project);
+		tree.reveal(select);
+		git.refresh();
 	}
 
 	private void pollDisk()

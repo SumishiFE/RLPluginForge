@@ -191,7 +191,9 @@ final class JavaLanguageService
 			"snippetSupport", false,
 			"resolveSupport", map("properties", new String[]{"additionalTextEdits", "documentation"}));
 		Map<String, Object> capabilities = map(
-			"workspace", map("configuration", true, "didChangeWatchedFiles", map("dynamicRegistration", true)),
+			"workspace", map("configuration", true, "didChangeWatchedFiles", map("dynamicRegistration", true),
+				// Renames come back as plain text edits; the IDE moves the file itself
+				"workspaceEdit", map("documentChanges", false)),
 			"textDocument", map(
 				"synchronization", map("didSave", true),
 				"completion", map("completionItem", completionItem, "contextSupport", true),
@@ -394,6 +396,13 @@ final class JavaLanguageService
 	{
 		return request("textDocument/definition",
 			map("textDocument", map("uri", uri), "position", map("line", line, "character", column)));
+	}
+
+	CompletableFuture<JsonElement> rename(File file, int line, int column, String newName)
+	{
+		Map<String, Object> params = position(file, line, column);
+		params.put("newName", newName);
+		return request("textDocument/rename", params);
 	}
 
 	CompletableFuture<JsonElement> classContents(String uri)

@@ -559,6 +559,45 @@ final class EditorTabs extends JPanel
 		}
 	}
 
+	/** Open editors of a file, or of anything inside a folder */
+	private List<Editor> under(File file)
+	{
+		Path path = JavaLanguageService.key(file);
+		List<Editor> result = editors();
+		result.removeIf(e -> e.file == null || !JavaLanguageService.key(e.file).startsWith(path));
+		return result;
+	}
+
+	boolean hasUnsavedUnder(File file)
+	{
+		return under(file).stream().anyMatch(e -> e.dirty);
+	}
+
+	boolean saveUnder(File file)
+	{
+		boolean ok = true;
+		for (Editor editor : under(file))
+		{
+			if (editor.dirty)
+			{
+				ok &= save(editor);
+			}
+		}
+		return ok;
+	}
+
+	/** Closes without asking, returning what was open so it can be reopened elsewhere */
+	List<File> closeUnder(File file)
+	{
+		List<File> closed = new ArrayList<>();
+		for (Editor editor : under(file))
+		{
+			closed.add(editor.file);
+			discard(editor);
+		}
+		return closed;
+	}
+
 	/** Open text which differs from disk, so searches see what's on screen */
 	Map<Path, String> unsavedText()
 	{

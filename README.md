@@ -73,6 +73,8 @@ The plugin project should be set up like the
 ## What it does
 
 - **Run RuneLite** (F5), **Stop** and **Build**.
+- Right click the project tree for new classes, packages and files, cut, copy, paste, rename (F2) and
+  delete (to the Recycle Bin). Renaming a Java file renames the class and updates code using it.
 - **Live reload** (Ctrl+F10): see below.
 - Autocomplete (Ctrl+Space), error underlines, a Problems panel (click the error count) and go to
   definition (Ctrl+B or Ctrl+click), including into RuneLite classes such as `AnimationID`.
