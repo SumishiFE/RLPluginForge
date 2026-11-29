@@ -58,6 +58,10 @@ final class IdeTools
 					+ "Returns at once; read progress with get_console_output.",
 				schema(map("task", map("type", "string", "enum", new String[]{"build", "test", "run"})), "task"),
 				a -> onUi(() -> gradle(a))),
+			new McpServer.Tool("check_plugin_hub_rules",
+				"Search the plugin as saved on disk for things the Plugin Hub rejects. Run it before suggesting "
+					+ "the plugin is ready to submit. Passing doesn't mean it will be accepted.",
+				schema(map()), a -> checkHub()),
 			new McpServer.Tool("get_console_output",
 				"The last lines of the IDE console, and whether the task is still running.",
 				schema(map("lines", type("integer"))),
@@ -135,6 +139,26 @@ final class IdeTools
 			lines.add(e.reference + " = " + e.value + (e.label.isEmpty() ? "" : "  // " + e.label));
 		}
 		return lines.isEmpty() ? "No matches." : String.join("\n", lines);
+	}
+
+	/** Reads files, so stays off the Swing thread */
+	private String checkHub()
+	{
+		File root = onUi(this::requireProject);
+		try
+		{
+			StringBuilder out = new StringBuilder("Rules as of " + HubCheck.CHECKED + ". Sources: " + HubCheck.HUB
+				+ " " + HubCheck.REJECTED + " " + HubCheck.JAGEX + "\n");
+			List<HubCheck.Finding> findings = HubCheck.check(root);
+			findings.forEach(f -> out.append(f).append('\n'));
+			out.append(findings.isEmpty() ? "Nothing found. " : "").append("The user still has to complete the "
+				+ "checklist in the Plugin Hub check window.");
+			return out.toString();
+		}
+		catch (IOException e)
+		{
+			throw new IllegalStateException(e.toString());
+		}
 	}
 
 	private String gradle(JsonObject arguments)

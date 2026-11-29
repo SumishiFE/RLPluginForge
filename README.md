@@ -72,6 +72,8 @@ The plugin project should be set up like the
 
 ## What it does
 
+- **Plugin Hub check** before you submit: finds forbidden code, walks through a [checklist](PRE-SUBMISSION.md)
+  and holds back the pull request details until both pass. Agents can run the code check too.
 - **Run RuneLite** (F5), **Stop** and **Build**.
 - Right click the project tree for new classes, packages and files, cut, copy, paste, rename (F2) and
   delete (to the Recycle Bin). Renaming a Java file renames the class and updates code using it.

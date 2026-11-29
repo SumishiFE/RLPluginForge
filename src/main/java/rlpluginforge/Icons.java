@@ -103,6 +103,16 @@ final class Icons
 		g.drawLine(12, 8, 15, 8);
 	});
 
+	static final Icon CHECKLIST = icon(g ->
+	{
+		g.setColor(Style.TEXT);
+		g.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.drawRoundRect(3, 2, 10, 13, 3, 3);
+		g.drawLine(6, 2, 10, 2);
+		g.drawLine(5, 8, 7, 10);
+		g.drawLine(7, 10, 11, 6);
+	});
+
 	static final Icon BRANCH = icon(g ->
 	{
 		g.setColor(Style.TEXT);

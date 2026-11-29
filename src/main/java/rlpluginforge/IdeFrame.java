@@ -58,6 +58,7 @@ final class IdeFrame extends JFrame
 	private final AgentPanel agents;
 	private final GitPanel git;
 	private final ProblemsPanel problems;
+	private final SubmissionPanel submission;
 	private final CardLayout bottomCards = new CardLayout();
 	private final JPanel bottom = new JPanel(bottomCards);
 	private final JToggleButton problemsToggle = stripeButton(Icons.PROBLEMS, "Problems", false);
@@ -90,6 +91,7 @@ final class IdeFrame extends JFrame
 	private final JToggleButton consoleToggle = stripeButton(Icons.CONSOLE, "Run", false);
 	private final JToggleButton idsToggle = stripeButton(Icons.IDS, "RuneLite IDs", false);
 	private final JToggleButton agentToggle = stripeButton(Icons.AGENT, "Agents", false);
+	private final JToggleButton hubToggle = stripeButton(Icons.CHECKLIST, "Plugin Hub check", false);
 
 	/** Last seen times of the Java sources, to spot changes made outside the IDE */
 	private final Map<Path, Long> sources = new HashMap<>();
@@ -110,6 +112,7 @@ final class IdeFrame extends JFrame
 
 		git = new GitPanel(() -> project, editors::saveAll, editors::showText, this::onBranch,
 			this::cloneRepository, this::chooseProject);
+		submission = new SubmissionPanel(() -> project, editors::saveAll, editors::openAt);
 		problems = new ProblemsPanel(language, () -> project, editors::openMatch);
 		tree.setActions(new FileActions(this, () -> project, editors, language, this::filesChanged));
 		setJMenuBar(header());
@@ -122,6 +125,7 @@ final class IdeFrame extends JFrame
 		consolePane = Style.island(bottom);
 		right.add(titled("RuneLite IDs", ids, () -> showRight(null)), "ids");
 		right.add(titled("Agents", agents, () -> showRight(null)), "agents");
+		right.add(titled("Plugin Hub check", submission, () -> showRight(null)), "hub");
 		rightPane = Style.island(right);
 		rightPane.setPreferredSize(new Dimension(400, 0));
 		rightPane.setVisible(false);
@@ -140,6 +144,7 @@ final class IdeFrame extends JFrame
 		problemsToggle.addActionListener(e -> showBottom(problemsToggle.isSelected() ? "problems" : null));
 		idsToggle.addActionListener(e -> showRight(idsToggle.isSelected() ? "ids" : null));
 		agentToggle.addActionListener(e -> showRight(agentToggle.isSelected() ? "agents" : null));
+		hubToggle.addActionListener(e -> showRight(hubToggle.isSelected() ? "hub" : null));
 
 		JPanel leftStripe = stripe();
 		leftStripe.add(projectToggle);
@@ -153,6 +158,8 @@ final class IdeFrame extends JFrame
 		rightStripe.add(idsToggle);
 		rightStripe.add(Box.createVerticalStrut(6));
 		rightStripe.add(agentToggle);
+		rightStripe.add(Box.createVerticalStrut(6));
+		rightStripe.add(hubToggle);
 
 		add(leftStripe, BorderLayout.WEST);
 		add(main, BorderLayout.CENTER);
@@ -277,6 +284,11 @@ final class IdeFrame extends JFrame
 		run.add(item("Build and Test", Icons.BUILD, () -> gradle("build")));
 		run.add(item("Stop", Icons.STOP, console::stop));
 		JMenu tools = new JMenu("Tools");
+		tools.add(item("Plugin Hub Check...", Icons.CHECKLIST, () ->
+		{
+			showRight("hub");
+			submission.check(false);
+		}));
 		tools.add(item("Problems", Icons.PROBLEMS, () -> showBottom("problems")));
 		tools.add(item("Git", Icons.COMMIT, () -> showLeft("git")));
 		tools.add(item("RuneLite IDs", Icons.IDS, () -> showRight("ids")));
@@ -477,6 +489,7 @@ final class IdeFrame extends JFrame
 	{
 		idsToggle.setSelected("ids".equals(card));
 		agentToggle.setSelected("agents".equals(card));
+		hubToggle.setSelected("hub".equals(card));
 		boolean wasHidden = !rightPane.isVisible();
 		rightPane.setVisible(card != null);
 		rightSplit.revalidate();
@@ -543,6 +556,7 @@ final class IdeFrame extends JFrame
 		editors.closeFiles();
 		console.stop();
 		project = dir.getAbsoluteFile();
+		submission.reset();
 		tree.setRoot(project);
 		prefs.put(LAST_PROJECT, project.getPath());
 		List<String> recent = recent();
